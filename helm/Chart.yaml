@@ -1,0 +1,15 @@
+apiVersion: v2
+name: my-project
+description: Helm chart for My Project
+type: application
+version: 0.1.0
+appVersion: 0.0.0
+home: https://github.com/Holobion/my-project
+maintainers:
+  - name: Holobion
+    url: https://github.com/Holobion
+dependencies:
+  - name: postgresql
+    version: 18.x.x
+    repository: https://charts.bitnami.com/bitnami
+    condition: postgresql.enabled

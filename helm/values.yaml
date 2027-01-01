@@ -1,0 +1,123 @@
+# ─── App image ───────────────────────────────────────────────────────────────
+image:
+  repository: ghcr.io/holobion/my-project
+  pullPolicy: IfNotPresent
+  # Empty means the appVersion of the chart, which follows the releases.
+  tag: ""
+
+# Only needed when the image is private. The Secret must already exist in the namespace.
+imagePullSecrets: []
+#  - name: ghcr-secret
+
+# ─── Deployment ───────────────────────────────────────────────────────────────
+replicaCount: 1
+
+nameOverride: ""
+fullnameOverride: ""
+
+# ─── Service ──────────────────────────────────────────────────────────────────
+service:
+  type: ClusterIP
+  port: 80
+  # Port the container listens on.
+  targetPort: 8080
+
+# ─── Ingress ──────────────────────────────────────────────────────────────────
+ingress:
+  enabled: true
+  className: "traefik"
+  annotations: {}
+    # cert-manager.io/cluster-issuer: "letsencrypt-prod"
+  hosts:
+    - host: my-project.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: my-project-tls
+  #    hosts:
+  #      - my-project.example.com
+
+# ─── App environment variables ────────────────────────────────────────────────
+env:
+  PORT: "8080"
+
+# ─── PostgreSQL (Bitnami sub-chart) ──────────────────────────────────────────
+# When enabled, the application receives its POSTGRES_* variables from these settings.
+postgresql:
+  enabled: false
+  auth:
+    username: app
+    database: app
+    # Secret with the keys postgres-password and password. Without it, the
+    # sub-chart generates random passwords.
+    existingSecret: ""
+  primary:
+    persistence:
+      enabled: true
+      size: 5Gi
+
+# ─── External PostgreSQL server ───────────────────────────────────────────────
+# Used when postgresql.enabled is false and a host is set.
+externalDatabase:
+  host: ""
+  port: 5432
+  user: app
+  database: app
+  # Name of an existing Secret holding the password, and the key to read in it.
+  existingSecret: ""
+  existingSecretPasswordKey: password
+
+# ─── Resources ────────────────────────────────────────────────────────────────
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+# ─── Probes ───────────────────────────────────────────────────────────────────
+livenessProbe:
+  httpGet:
+    path: /
+    port: http
+  initialDelaySeconds: 15
+  periodSeconds: 20
+
+readinessProbe:
+  httpGet:
+    path: /
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+
+# ─── Pod settings ─────────────────────────────────────────────────────────────
+podAnnotations: {}
+podSecurityContext: {}
+securityContext: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+serviceAccount:
+  create: false
+  name: ""
+  annotations: {}
+
+# ─── NetworkPolicy ────────────────────────────────────────────────────────────
+# Restricts ingress to the application port and egress to PostgreSQL and DNS.
+# Requires a CNI plugin that supports NetworkPolicy (Calico, Cilium, etc.).
+networkPolicy:
+  enabled: false
+  # Allow ingress from specific namespaces/pods (e.g. the Traefik ingress controller).
+  # Empty means every pod can reach the application.
+  ingressFrom: []
+  # - namespaceSelector:
+  #     matchLabels:
+  #       kubernetes.io/metadata.name: kube-system
+  # Extra egress rules (e.g. to allow calls to an external API).
+  extraEgressRules: []
+  # - ports:
+  #     - port: 443
+  #       protocol: TCP

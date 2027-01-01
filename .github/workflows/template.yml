@@ -1,0 +1,32 @@
+name: Template
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test project initialisation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v5
+        with:
+          version: v4.3.0
+
+      - name: Add the chart repository of the PostgreSQL sub-chart
+        run: helm repo add bitnami https://charts.bitnami.com/bitnami
+
+      - name: Lint the scripts
+        run: shellcheck template/*.sh
+
+      - name: Test the initialisation script
+        run: ./template/init.test.sh

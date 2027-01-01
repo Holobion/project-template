@@ -10,7 +10,17 @@ Follow [Getting started in the README](README.md#getting-started). To check that
 docker compose up --build
 ```
 
-If you change the Helm chart, also run:
+If you change the Helm chart, also check it. Download the sub-charts once:
+
+```bash
+helm repo add bitnami https://charts.bitnami.com/bitnami
+```
+
+```bash
+helm dependency build ./helm
+```
+
+Then run:
 
 ```bash
 helm lint ./helm --strict

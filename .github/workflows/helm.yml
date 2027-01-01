@@ -12,12 +12,17 @@ on:
       - "helm/**"
       - ".github/workflows/helm.yml"
 
+concurrency:
+  group: helm-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   lint:
     name: Lint chart
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     env:
       CHART_PATH: ./helm

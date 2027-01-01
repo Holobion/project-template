@@ -35,6 +35,18 @@ has_no_template_file() { [[ ! -e $1/template && ! -e $1/.github/workflows/templa
 file_contains() { grep -qF -- "$2" "$1"; }
 has_release_type() { [[ $(jq -r '.packages["."]["release-type"]' "$1/release-please-config.json") == "$2" ]]; }
 
+skips_the_release_pull_request() {
+  local workflow missing=0
+  for workflow in "$1"/.github/workflows/*.yml; do
+    if file_contains "$workflow" "pull_request:" &&
+      ! file_contains "$workflow" "!startsWith(github.head_ref, 'release-please--')"; then
+      echo "${workflow##*/}: runs on the Release PR"
+      missing=1
+    fi
+  done
+  return "$missing"
+}
+
 has_valid_links() {
   local document target broken=0
   while IFS= read -r document; do
@@ -68,6 +80,7 @@ test_valid_project() {
   check "the repository keeps its case" file_contains "$project/helm/Chart.yaml" "https://github.com/Holobion/$name"
   check "the chart uses the lowercase name" file_contains "$project/helm/Chart.yaml" "name: $slug"
   check "the release type is set" has_release_type "$project" "$release_type"
+  check "the checks skip the Release PR" skips_the_release_pull_request "$project"
   check "documentation links are valid" has_valid_links "$project"
   check "the chart is valid" has_valid_chart "$project" "$slug"
 }

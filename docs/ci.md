@@ -2,16 +2,18 @@
 
 My Project uses GitHub Actions to check every change and to publish releases. Each automation is a **workflow**: a YAML file in [`.github/workflows/`](../.github/workflows). The rules for writing commits are in [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
-These four workflows are the same in every Holobion project. The workflow that builds and tests the code depends on the language, so each project adds its own.
+These four workflows are the same in every Holobion project. The workflow that builds and tests the code depends on the language, so each project [adds its own](#add-the-workflow-of-your-language).
 
 ## At a glance
 
 | File | Question it answers | Runs |
 | ---- | ------------------- | ---- |
-| [`pr-title.yml`](../.github/workflows/pr-title.yml) | Does the pull request title follow the commit convention? | Every pull request, when it is opened, updated or renamed |
-| [`helm.yml`](../.github/workflows/helm.yml) | Is the Helm chart still valid? | Only when a file in `helm/` changes |
-| [`docker.yml`](../.github/workflows/docker.yml) | How is the Docker image built and published? | On pull requests, on releases, or by hand |
+| [`pr-title.yml`](../.github/workflows/pr-title.yml) | Does the pull request title follow the commit convention? | Every pull request except the Release PR, when it is opened, updated or renamed |
+| [`helm.yml`](../.github/workflows/helm.yml) | Is the Helm chart still valid? | Only when a file in `helm/` changes, except on the Release PR |
+| [`docker.yml`](../.github/workflows/docker.yml) | How is the Docker image built and published? | On pull requests except the Release PR, on releases, or by hand |
 | [`release.yml`](../.github/workflows/release.yml) | When and how do we cut a new version? | Each time a pull request is merged into `main` |
+
+When you push again to a pull request, the `helm.yml` and `docker.yml` runs of the previous push are cancelled. Runs on `main` and release builds are never cancelled.
 
 ## One-time repository setup
 
@@ -30,6 +32,23 @@ gh api --method PATCH repos/Holobion/my-project -F allow_squash_merge=true -F al
 ```
 
 When the first command is refused, an organization owner must first enable **Allow GitHub Actions to create and approve pull requests** in the organization's **Settings, Actions, General**.
+
+## Add the workflow of your language
+
+Give the workflow that builds and tests your code the same two rules as the others, so that it only runs when it is useful. Replace `tests` with the name of your workflow:
+
+```yaml
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+```
+
+- `concurrency` cancels the run of the previous push to the same pull request. Outside pull requests, each run has its own group, so none is cancelled.
+- `if` skips the [Release PR](#checks-on-the-release-pr). Put it on every job that does not depend on another one.
 
 ## `pr-title.yml`: check the pull request title
 
@@ -56,7 +75,7 @@ When the first command is refused, an organization owner must first enable **All
 
 The workflow is never started by a push. It runs:
 
-- on **pull requests**, to prove the image still builds, without publishing it;
+- on **pull requests** except the Release PR, to prove the image still builds, without publishing it;
 - when **`release.yml`** calls it after a release;
 - when you start it **by hand** from the Actions tab.
 
@@ -88,7 +107,9 @@ The release type in `release-please-config.json` says which language files hold 
 
 ### Checks on the Release PR
 
-The Release PR is opened by a bot. Its checks do not start until a maintainer runs them from the pull request page. Take this into account before making a check mandatory on `main`.
+The Release PR only changes version numbers and the changelog, and the code it releases was already checked in its own pull request. The jobs of `pr-title.yml`, `helm.yml` and `docker.yml` therefore skip it: they ignore every branch whose name starts with `release-please--`.
+
+The Release PR is opened and updated by a bot that uses the default `GITHUB_TOKEN`, so GitHub may still show an **Approve workflows to run** button. You can merge without clicking it, unless a check is required on `main`. In that case, approve the runs: their jobs are skipped, and GitHub counts a skipped job as passed.
 
 ## When something goes wrong
 
@@ -98,6 +119,7 @@ The Release PR is opened by a bot. Its checks do not start until a maintainer ru
 | The tag exists but there is no image | The `docker` job failed. Fix the cause, then start `docker.yml` by hand. |
 | The Release PR proposes the wrong version | Add a `Release-As: x.y.z` footer to a commit message. |
 | `helm.yml` does not run on a pull request | The pull request does not change anything in `helm/`. This is expected. |
+| The checks of the Release PR are skipped | This is expected, see [Checks on the Release PR](#checks-on-the-release-pr). |
 | `PR title` fails | Rename the pull request. The check runs again by itself. |
 
 To run a published image, see [`deployment.md`](deployment.md).

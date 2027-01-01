@@ -59,7 +59,7 @@ You need [Git](https://git-scm.com/), Perl (already present on Linux and macOS) 
 5. Replace the example with your application:
    - Write the `Dockerfile` of your project and delete `public/`. The container must serve HTTP on port `8080`.
    - Set the hosts of the Ingress, and PostgreSQL if you need it, in `helm/values.yaml`.
-   - Add a workflow that builds and tests your code. [Krynon's `rust.yml`](https://github.com/Holobion/Krynon/blob/main/.github/workflows/rust.yml) is an example.
+   - Add a workflow that builds and tests your code, with the two rules described in [`docs/ci.md`](docs/ci.md#add-the-workflow-of-your-language). [Krynon's `rust.yml`](https://github.com/Holobion/Krynon/blob/main/.github/workflows/rust.yml) is an example.
    - Complete the `README.md`.
 
 Commit the initialisation on a branch and open a pull request, as for any other change. The first `feat` or `fix` merged into `main` prepares version `0.1.0`.
